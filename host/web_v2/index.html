@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RuView — Sensing Observatory</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot" id="livedot"></span>
+    <h1>RuView&#8209;NextLevel</h1>
+    <span class="sub">WiFi&nbsp;CSI &rarr; presence &middot; breathing &middot; zone &middot; count</span>
+  </div>
+  <div class="stats">
+    <div class="s"><b id="st-rate">0.0</b><span>Hz</span></div>
+    <div class="s"><b id="st-fs">0.0</b><span>fs/link</span></div>
+    <div class="s"><b id="st-frames">0</b><span>frames</span></div>
+    <div class="s"><b id="st-links">0</b><span>links</span></div>
+    <div class="badge live" id="badge">
+      <div class="bl"><span class="bdot"></span><span id="badge-main">LIVE</span></div>
+      <div class="bs" id="badge-sub">waiting</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ 3D SCENE ============ -->
+  <section class="scene" id="scene">
+    <canvas id="view"></canvas>
+
+    <div class="overlay tl">
+      <div class="legend glass">
+        <div><i class="sw node"></i>receiver</div>
+        <div><i class="sw illum"></i>illuminator</div>
+        <div><i class="sw link"></i>active link</div>
+        <div><i class="sw human"></i>presence volume</div>
+        <div><i class="sw ell"></i>95% uncertainty</div>
+      </div>
+    </div>
+
+    <div class="overlay tr">
+      <button id="btn-reset" title="Reset camera">&#8635;</button>
+    </div>
+
+    <div class="overlay tc">
+      <div class="chip multi" id="chip-multi">
+        <span class="cd"></span>2+ people &mdash; single&#8209;person tracking suspended (honest limit)
+      </div>
+      <div class="chip lost" id="chip-lost">
+        <span class="cd"></span>present &middot; position lost (still subject)
+      </div>
+      <div class="chip ridge" id="chip-ridge">
+        <span class="cd"></span>2 links &mdash; likelihood ridge only
+      </div>
+    </div>
+
+    <div class="overlay bl" id="hint">drag to orbit &middot; wheel to zoom</div>
+  </section>
+
+  <!-- ============ PANELS ============ -->
+  <aside class="panels">
+
+    <!-- presence (hero) -->
+    <div class="card hero">
+      <div class="ct">Presence <span class="tag via" id="p-via" style="display:none"></span></div>
+      <div class="big" id="p-state">&mdash;</div>
+      <div class="meter"><div class="fill" id="p-conf-bar"></div></div>
+      <div class="row"><span>confidence &mdash; evidence, not a floor</span><b id="p-conf">0.00</b></div>
+      <div class="meter thin"><div class="fill hold" id="p-level-bar"></div></div>
+      <div class="row"><span>presence hold / decay</span><b id="p-level">0.00</b></div>
+      <div class="note">
+        Confidence is evidence, not a floor. It reaches 0 when nothing is
+        measured &mdash; that is deliberate. The hold bar is the anti&#8209;ghost
+        fade: it decays to 0 ~1.5&nbsp;s after the room empties.
+      </div>
+    </div>
+
+    <!-- breathing -->
+    <div class="card">
+      <div class="ct">Breathing <span class="tag">motion&#8209;gated</span></div>
+      <div class="presrow">
+        <div class="dial-wrap"><canvas id="bdial" width="76" height="76"></canvas></div>
+        <div>
+          <div class="bigrow"><span class="big" id="b-bpm">&mdash;</span><span class="unit">BPM</span></div>
+          <div style="margin-top:6px"><span class="schip none" id="b-chip">no&#8209;lock</span></div>
+        </div>
+      </div>
+      <canvas id="breathwave" class="trace" height="60"></canvas>
+      <div class="row"><span>confidence</span><b id="b-conf">0.00</b></div>
+      <div class="row"><span>autocorr cross&#8209;check</span><b id="b-acf">&mdash;</b></div>
+      <div class="row"><span>winning link</span><b id="b-link">&mdash;</b></div>
+      <div class="note">
+        Needs a STILL subject within ~2&ndash;3&nbsp;m of a link line and a
+        quiet room; first number 30&ndash;60&nbsp;s after the room settles.
+        Output SUSPENDS during motion or multi&#8209;occupancy &mdash;
+        that is honesty, not a bug. &ldquo;locked&rdquo; means two links agree
+        AND two unrelated estimators agree. No heart rate: it is below the
+        noise floor on this hardware.
+      </div>
+    </div>
+
+    <!-- occupancy count -->
+    <div class="card">
+      <div class="ct">Occupancy <span class="tag">counting only</span></div>
+      <div class="cseg" id="c-seg">
+        <div class="seg" data-c="0">0</div>
+        <div class="seg" data-c="1">1</div>
+        <div class="seg" data-c="2">2</div>
+        <div class="seg" data-c="3+">3+</div>
+      </div>
+      <div class="meter"><div class="fill count" id="c-conf-bar"></div></div>
+      <div class="row"><span>model</span><b id="c-status">&mdash;</b></div>
+      <div class="note">
+        Per&#8209;person separation is a hardware ceiling on single&#8209;antenna
+        nodes &mdash; counting classes is the honest deliverable. Untrained =
+        0&nbsp;vs&nbsp;1+ only, until count_train.py has room data. Never a
+        per&#8209;person list, trajectory or identity.
+      </div>
+    </div>
+
+    <!-- micro-motion -->
+    <div class="card">
+      <div class="ct">Micro&#8209;motion <span class="tag">&psi;&nbsp;/&nbsp;&eta;</span></div>
+      <div class="bigrow"><span class="big" id="p-micro">&mdash;</span><span class="unit">&times; threshold</span></div>
+      <canvas id="wave" class="trace" height="70"></canvas>
+      <div class="row"><span>detection threshold</span><b>1.00&times;</b></div>
+      <div class="note">
+        The motion statistic in units of its own false&#8209;alarm threshold.
+        &eta; comes from (F,&nbsp;T,&nbsp;P<sub>fa</sub>) analytically, so
+        1.0&times; means exactly at the limit and the scale is comparable
+        across links, boards and rooms with no calibration. It resolves
+        <em>small</em> movements &mdash; a raised hand, a shift in a chair &mdash;
+        long before the presence flag flips.
+      </div>
+    </div>
+
+    <!-- position / zone -->
+    <div class="card">
+      <div class="ct">Position <span class="tag">zone&#8209;level</span></div>
+      <div class="big" id="p-zone" style="font-size:26px">&mdash;</div>
+      <div class="row"><span>zone centroid</span><b id="p-pos">&mdash;</b></div>
+      <div class="row"><span>speed</span><b id="p-speed">&mdash;</b></div>
+      <div class="row"><span>95% ellipse</span><b id="p-ell">&mdash;</b></div>
+      <div class="row"><span>map sharpness</span><b id="p-sharp">&mdash;</b></div>
+      <div class="row"><span>zone trail</span><b id="p-trail" style="font-size:10px">&mdash;</b></div>
+      <div class="note">
+        From radio tomography over <span id="p-nlink">0</span> links.
+        Zone&#8209;level (&#8776;1.7&times;2.0&nbsp;m cells) is what 3 links
+        honestly support &mdash; not centimetres. The tracker SUSPENDS when
+        occupancy &#8805;&nbsp;2.
+      </div>
+    </div>
+
+    <!-- nodes -->
+    <div class="card">
+      <div class="ct">Nodes &amp; rig health</div>
+      <div id="p-nodes" class="nodes"></div>
+    </div>
+
+    <!-- posture prior (demoted) -->
+    <div class="card">
+      <div class="ct">Posture <span class="tag">prior &mdash; not observed</span></div>
+      <div class="prior">
+        <span>z is unobservable with coplanar nodes</span>
+        <span class="track"><span class="bar"></span></span>
+      </div>
+      <div class="note">
+        Height is unobservable with the nodes near&#8209;coplanar, so posture is
+        a fixed prior, not a live measurement. It is shown faint, and on
+        purpose &mdash; a constant dressed as a reading is the exact failure
+        this project rejects.
+      </div>
+    </div>
+
+    <!-- notices -->
+    <div class="card warn" id="card-warn" style="display:none">
+      <div class="ct">Notices</div>
+      <ul id="p-warn"></ul>
+    </div>
+
+  </aside>
+</main>
+
+<!-- ============ HONESTY FOOTER ============ -->
+<footer class="foot">
+  <span class="cap"><b>Presence:</b>&nbsp;reliable</span><span class="sep">&middot;</span>
+  <span class="cap"><b>Breathing:</b>&nbsp;one still person, rate only, no heart rate</span><span class="sep">&middot;</span>
+  <span class="cap"><b>Position:</b>&nbsp;zone&#8209;level (~1&ndash;1.7&nbsp;m), not cm</span><span class="sep">&middot;</span>
+  <span class="cap"><b>Multi&#8209;person:</b>&nbsp;counting only, no per&#8209;person separation</span>
+  <span class="grade">
+    <span class="g ok">ACHIEVABLE</span>
+    <span class="g cav">WITH&#8209;CAVEATS</span>
+    <span class="g ref">REFUTED</span>
+  </span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

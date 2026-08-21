@@ -1,0 +1,102 @@
+{
+  "_comment": [
+    "=====================================================================",
+    " RuView-NextLevel:  DIR-825 AP  +  3x ESP32-S3 receivers  +  1x ESP32",
+    "                    bridge/illuminator  (see docs/ARCHITECTURE.md)",
+    "=====================================================================",
+    "",
+    " ROLES",
+    "   DIR-825       -> AP + backhaul ONLY. Never a CSI device (Realtek).",
+    "   classic ESP32 -> 100 Hz ESP-NOW broadcast illuminator + UART bridge",
+    "                    to the router console (firmware/bridge_illum).",
+    "   ESP32-S3 x3   -> CSI receivers, RV_NODE_ID 1/2/3 (firmware/receiver).",
+    "",
+    " GEOMETRY — MEASURE WITH A TAPE, THEN REPLACE THESE NUMBERS.",
+    "   Corner A holds the router + bridge/illuminator. The three receivers",
+    "   take the other corners. RX3 is mounted HIGH and tilted down: with",
+    "   all nodes at one height the geometry is singular in z.",
+    "   All antennas vertical, 10-30 cm off both walls, non-metal mounts.",
+    "   In the Faraday room: >= 20 cm from any metal wall, and re-run",
+    "   EVERYTHING in tools/ on site — nothing trained upstairs transfers.",
+    "",
+    " room_id: recorded into baselines and the count model, so a model",
+    " trained in one room refuses to look valid in another."
+  ],
+
+  "room_id": "dev-room",
+  "udp_port": 5566,
+  "http_port": 8080,
+
+  "room": {
+    "width": 5.0,
+    "depth": 4.0,
+    "height": 2.6
+  },
+
+  "illuminator": {
+    "_comment": "The bridge/illuminator ESP32 beside the router in corner A. Leave mac all-zero: the host adopts the first-seen transmitter MAC and prints it. pos = the ILLUMINATOR antenna, not the router.",
+    "mac": "00:00:00:00:00:00",
+    "pos": [0.4, 0.4, 1.2]
+  },
+
+  "nodes": {
+    "1": {
+      "_comment": "Far corner on the same wall as A: the A->RX1 link runs the full width.",
+      "name": "RX1",
+      "pos": [4.7, 0.4, 1.2],
+      "type": "csi"
+    },
+    "2": {
+      "_comment": "Corner diagonal from A: the longest link, crossing mid-room. The breathing chair sits near this diagonal.",
+      "name": "RX2",
+      "pos": [4.7, 3.7, 1.2],
+      "type": "csi"
+    },
+    "3": {
+      "_comment": "Remaining corner, mounted HIGH (~1.9 m) and tilted 30-45 deg down for height diversity.",
+      "name": "RX3",
+      "pos": [0.4, 3.7, 1.9],
+      "type": "csi"
+    }
+  },
+
+  "tomography": {
+    "_comment": "3 links -> zone-level. Run tools/check_localizer.py after every geometry change; its numbers are the only position spec this layout has.",
+    "cell": 0.3,
+    "target_z": 1.1,
+    "lambda_rti": 0.6
+  },
+
+  "zones": {
+    "_comment": "3x2 grid (~1.7 x 2.0 m cells) — the honest 3-link resolution. Zone names A1..C2.",
+    "nx": 3,
+    "ny": 2
+  },
+
+  "detect": {
+    "pfa": 0.001,
+    "window": 256
+  },
+
+  "vitals": {
+    "_comment": "window_s: spectral window. quiet_s: continuous stillness before breathing output resumes. micro_gate: psi/eta above this = gross motion (walking 10-50x, breathing 1-5x). close_s: motion must be sustained this long to close the gate — a lone spike must not wipe the analysis window.",
+    "window_s": 30.0,
+    "quiet_s": 10.0,
+    "micro_gate": 6.0,
+    "close_s": 0.5
+  },
+
+  "static_presence": {
+    "_comment": "Empty-room baseline from tools/baseline_capture.py. z_gate per ADR-151 min_presence_z; expect to re-tune in the Faraday room.",
+    "baseline": "data/baseline.npz",
+    "z_gate": 1.5
+  },
+
+  "count": {
+    "model": "data/count_model.joblib"
+  },
+
+  "tracker": {
+    "q": 1.0
+  }
+}

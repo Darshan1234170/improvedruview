@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plug-and-Play RuView</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot" id="livedot"></span>
+    <h1>RuView&#8209;NextLevel</h1>
+    <span class="sub">WiFi CSI &rarr; presence, breathing, position, count</span>
+  </div>
+  <div class="stats">
+    <div class="s"><b id="st-source" style="color:var(--warn)">&mdash;</b><span>source</span></div>
+    <div class="s"><b id="st-rate">0.0</b><span>Hz</span></div>
+    <div class="s"><b id="st-frames">0</b><span>frames</span></div>
+    <div class="s"><b id="st-links">0</b><span>links</span></div>
+    <div class="s"><b id="st-status">…</b><span>status</span></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ 3D SCENE ============ -->
+  <section class="scene">
+    <canvas id="view"></canvas>
+
+    <div class="overlay tl">
+      <div class="legend">
+        <div><i class="sw node"></i>receiver</div>
+        <div><i class="sw illum"></i>illuminator</div>
+        <div><i class="sw link"></i>active link</div>
+        <div><i class="sw ell"></i>95% confidence</div>
+      </div>
+    </div>
+
+    <div class="overlay tr">
+      <button id="btn-reset" title="Reset camera">&#8635;</button>
+    </div>
+
+    <div class="overlay bl" id="hint">
+      drag to orbit &middot; wheel to zoom
+    </div>
+
+    <!-- shown when there is genuinely nothing to show -->
+    <div class="nodetect" id="nodetect">
+      <div class="nd-inner">
+        <div class="nd-icon">&#9711;</div>
+        <div class="nd-title">NO DETECTION</div>
+        <div class="nd-sub" id="nd-sub">confidence 0.00 &mdash; nothing is being rendered</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PANELS ============ -->
+  <aside class="panels">
+
+    <div class="card" id="card-presence">
+      <div class="ct">Presence</div>
+      <div class="big" id="p-state">&mdash;</div>
+      <div class="meter"><div class="fill" id="p-conf-bar"></div></div>
+      <div class="row"><span>confidence</span><b id="p-conf">0.00</b></div>
+      <div class="note">
+        Confidence is evidence, not a floor. It reaches 0 when nothing is
+        measured &mdash; that is deliberate.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Breathing <span class="tag">motion&#8209;gated</span></div>
+      <div class="bigrow">
+        <span class="big" id="b-bpm">&mdash;</span><span class="unit">BPM</span>
+      </div>
+      <div class="meter"><div class="fill" id="b-conf-bar"></div></div>
+      <div class="row"><span>status</span><b id="b-status">&mdash;</b></div>
+      <div class="row"><span>confidence</span><b id="b-conf">0.00</b></div>
+      <div class="row"><span>autocorr check</span><b id="b-acf">&mdash;</b></div>
+      <div class="row"><span>winning link</span><b id="b-link">&mdash;</b></div>
+      <canvas id="breathwave" height="60"></canvas>
+      <div class="note">
+        Needs a STILL subject within ~2&ndash;3&nbsp;m of a link line and a
+        quiet room; first number 30&ndash;60&nbsp;s after the room settles.
+        Output SUSPENDS during motion or multi&#8209;occupancy &mdash;
+        that is honesty, not a bug. &ldquo;locked&rdquo; means two links
+        agree AND two unrelated estimators agree.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Occupancy <span class="tag">0 / 1 / 2 / 3+</span></div>
+      <div class="bigrow">
+        <span class="big" id="c-count">&mdash;</span><span class="unit">people</span>
+      </div>
+      <div class="meter"><div class="fill green" id="c-conf-bar"></div></div>
+      <div class="row"><span>model</span><b id="c-status">&mdash;</b></div>
+      <div class="note">
+        Per&#8209;person separation is a hardware ceiling on single&#8209;antenna
+        nodes &mdash; counting classes is the honest deliverable. Untrained =
+        0&nbsp;vs&nbsp;1+ only, until count_train.py has room data.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Position</div>
+      <div class="row"><span>x, y</span><b id="p-pos">&mdash;</b></div>
+      <div class="row"><span>zone</span><b id="p-zone">&mdash;</b></div>
+      <div class="row"><span>speed</span><b id="p-speed">&mdash;</b></div>
+      <div class="row"><span>95% ellipse</span><b id="p-ell">&mdash;</b></div>
+      <div class="row"><span>map sharpness</span><b id="p-sharp">&mdash;</b></div>
+      <div class="row"><span>zone trail</span><b id="p-trail" style="font-size:10px">&mdash;</b></div>
+      <div class="note">
+        From radio tomography over <span id="p-nlink">0</span> links.
+        Zone&#8209;level (&#8776;1.7&times;2.0&nbsp;m cells) is what 3 links
+        honestly support; the tracker SUSPENDS when occupancy &#8805; 2.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Micro&#8209;motion <span class="tag">&psi;&nbsp;/&nbsp;&eta;</span></div>
+      <div class="bigrow">
+        <span class="big" id="p-micro">&mdash;</span><span class="unit">&times; threshold</span>
+      </div>
+      <div class="meter"><div class="fill green" id="p-micro-bar"></div></div>
+      <div class="row"><span>detection threshold</span><b>1.00&times;</b></div>
+      <canvas id="wave" height="70"></canvas>
+      <div class="note">
+        The motion statistic in units of its own false&#8209;alarm threshold.
+        &eta; comes from (F,&nbsp;T,&nbsp;P<sub>fa</sub>) analytically, so
+        1.0&times; means exactly at the limit and the scale is comparable
+        across links, boards and rooms with no calibration.
+        It moves continuously, which is what resolves <em>small</em>
+        movements &mdash; a raised hand, a shift in a chair &mdash; long before
+        the presence flag flips.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Posture <span class="tag">ternary</span></div>
+      <div class="bars" id="p-posture"></div>
+      <div class="note">
+        Height is weakly observable: &sigma;<sub>z</sub>&nbsp;&asymp;&nbsp;1&nbsp;m even
+        with staggered nodes. A three&#8209;class posterior is what the physics
+        supports, so continuous z is not exposed.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct">Nodes</div>
+      <div id="p-nodes" class="nodes"></div>
+    </div>
+
+    <div class="card warn" id="card-warn" style="display:none">
+      <div class="ct">Notices</div>
+      <ul id="p-warn"></ul>
+    </div>
+
+  </aside>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

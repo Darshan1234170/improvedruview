@@ -1,0 +1,10 @@
+# recordings, baselines, trained models — machine-local, never committed
+host/data/
+__pycache__/
+*.pyc
+.pio/
+# session captures
+*.jsonl
+# WiFi credentials live in rv_config.h — keep the placeholder committed,
+# but if you commit real credentials that is on you; consider:
+# firmware/receiver/rv_config.h
